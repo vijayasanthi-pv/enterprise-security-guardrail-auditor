@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c \"import inspect; import starlette.templating; src = inspect.getsource\\(starlette.templating\\); lines = src.split\\('\\\\n'\\); [print\\(i+1, l\\) for i, l in enumerate\\(lines\\) if 110 <= i+1 <= 160]\")",
+      "Bash(venv/Scripts/python -c ' *)"
+    ]
+  }
+}

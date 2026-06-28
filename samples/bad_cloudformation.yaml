@@ -1,0 +1,81 @@
+# ============================================================
+# BAD CloudFormation sample — intentionally vulnerable
+# Use this file to test all 10 security rules.
+# ============================================================
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Insecure infrastructure — for security testing only"
+
+Resources:
+
+  # S3-001: Public bucket
+  PublicS3Bucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: insecure-public-bucket
+      AccessControl: PublicRead
+
+  # S3-002: S3 bucket without encryption
+  UnencryptedS3Bucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: insecure-unencrypted-bucket
+
+  # SG-001 + SG-002 + SG-003: SSH, RDP, all-ports open
+  WideOpenSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Dangerously permissive security group
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: 0.0.0.0/0
+          Description: SSH from anywhere
+        - IpProtocol: tcp
+          FromPort: 3389
+          ToPort: 3389
+          CidrIp: 0.0.0.0/0
+          Description: RDP from anywhere
+        - IpProtocol: tcp
+          FromPort: 0
+          ToPort: 65535
+          CidrIp: 0.0.0.0/0
+          Description: All TCP from anywhere
+
+  # IAM-001 + IAM-002: Wildcard action and resource
+  WildcardIAMPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: AdminWildcardPolicy
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: "*"
+            Resource: "*"
+      Roles:
+        - SomeRole
+
+  # RDS-001: Publicly accessible database
+  PublicRDSInstance:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBInstanceIdentifier: prod-database
+      DBInstanceClass: db.t3.micro
+      Engine: mysql
+      EngineVersion: "8.0"
+      MasterUsername: admin
+      MasterUserPassword: "HardcodedDBPassword123!"
+      AllocatedStorage: 20
+      PubliclyAccessible: true
+
+  # EBS-001: Unencrypted volume
+  UnencryptedEBSVolume:
+    Type: AWS::EC2::Volume
+    Properties:
+      AvailabilityZone: us-east-1a
+      Size: 100
+      Encrypted: false
+      Tags:
+        - Key: Name
+          Value: prod-data-volume

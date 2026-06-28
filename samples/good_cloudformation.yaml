@@ -1,0 +1,91 @@
+# ============================================================
+# GOOD CloudFormation sample — secure configuration
+# This file should produce zero findings.
+# ============================================================
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Secure infrastructure baseline"
+
+Parameters:
+  DBMasterPassword:
+    Type: AWS::SSM::Parameter::Value<String>
+    NoEcho: true
+    Description: "RDS master password retrieved from SSM Parameter Store"
+
+Resources:
+
+  # S3: Private, encrypted bucket with public access blocked
+  PrivateS3Bucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: secure-private-bucket
+      AccessControl: Private
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  # SG: Restricted — HTTPS public, SSH from VPN only
+  RestrictedSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Secure security group — no public SSH or RDP
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+          Description: HTTPS from internet
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: 10.0.0.0/8
+          Description: SSH from corporate VPN only
+
+  # IAM: Scoped policy — specific S3 actions on specific resource
+  ScopedS3Policy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: ScopedS3ReadPolicy
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:ListBucket
+            Resource:
+              - arn:aws:s3:::secure-private-bucket
+              - arn:aws:s3:::secure-private-bucket/*
+      Roles:
+        - SomeRole
+
+  # RDS: Private, encrypted, password from Parameter Store
+  PrivateRDSInstance:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBInstanceIdentifier: secure-database
+      DBInstanceClass: db.t3.micro
+      Engine: mysql
+      EngineVersion: "8.0"
+      MasterUsername: admin
+      MasterUserPassword: !Ref DBMasterPassword
+      AllocatedStorage: 20
+      PubliclyAccessible: false
+      StorageEncrypted: true
+
+  # EBS: Encrypted volume with KMS
+  EncryptedEBSVolume:
+    Type: AWS::EC2::Volume
+    Properties:
+      AvailabilityZone: us-east-1a
+      Size: 100
+      Encrypted: true
+      KmsKeyId: arn:aws:kms:us-east-1:123456789012:key/mrk-abc123
+      Tags:
+        - Key: Name
+          Value: secure-data-volume
